@@ -1,102 +1,106 @@
 plugins {
-    id 'fabric-loom' version "${loom_version}"
+    id 'java-library'
+    id 'eclipse'
+    id 'idea'
     id 'maven-publish'
+    id 'net.neoforged.gradle.userdev' version '7.0.170'
 }
 
-version = project.mod_version
-group = project.maven_group
+tasks.named('wrapper', Wrapper).configure {
+    distributionType = Wrapper.DistributionType.BIN
+}
+
+version = mod_version
+group = mod_group_id
 
 base {
-    archivesName = project.archives_base_name
+    archivesName = archives_base_name
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+    withSourcesJar()
 }
 
 repositories {
-    maven {
-        name = 'Modrinth'
-        url = 'https://api.modrinth.com/maven'
-        content {
-            includeGroup 'maven.modrinth'
-        }
-    }
-    maven {
-        name = 'TerraformersMC'
-        url = 'https://maven.terraformersmc.com/releases/'
-    }
+    mavenLocal()
     mavenCentral()
+    maven {
+        name = 'Fabric'
+        url = 'https://maven.fabricmc.net/'
+    }
 }
 
-configurations {
-    flashbackDevBundle
+def configuredFlashbackJar = providers.gradleProperty('flashbackMappedJar')
+        .orElse(providers.environmentVariable('FLASHBACK_MAPPED_JAR'))
+        .orNull
+def flashbackMappedJar = configuredFlashbackJar
+        ? file(configuredFlashbackJar)
+        : file('libs/Flashback-0.39.10-for-MC1.21.1_mapped_moj_1.21.1.jar')
+
+runs {
+    configureEach {
+        systemProperty 'forge.logging.markers', 'REGISTRIES'
+        systemProperty 'forge.logging.console.level', 'info'
+        modSource project.sourceSets.main
+    }
+
+    client {
+        systemProperty 'forge.enabledGameTestNamespaces', project.mod_id
+    }
 }
 
 dependencies {
-    minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    mappings loom.officialMojangMappings()
-    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
-    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+    implementation "net.neoforged:neoforge:${neo_version}"
 
-    // Flashback is required at runtime but remains a separate user-installed mod.
-    modImplementation "maven.modrinth:4das1Fjq:${project.flashback_version_id}"
-    flashbackDevBundle "maven.modrinth:4das1Fjq:${project.flashback_version_id}"
-    modCompileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
+    // Connector remaps Flashback's Fabric intermediary jar to official Mojang
+    // mappings before loading it. Compile against that transformed jar so this
+    // native NeoForge add-on targets the exact classes present at runtime.
+    compileOnly files(flashbackMappedJar)
+    compileOnly 'net.fabricmc:fabric-loader:0.20.1'
 
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
-// Flashback bundles mixinconstraints, mixinsquared and lattice as nested jars (JiJ).
-// Loom does not expose nested jars of a dependency in the dev runtime, so extract them
-// while the build script is evaluated. Loom resolves mod dependencies during
-// configuration, so a task-based extraction would leave them out whenever the output
-// folder is empty (first run, after `clean`) and runClient would crash with
-// "ClassNotFoundException: ConstraintsMixinPlugin".
-def flashbackNestedDir = file("${rootDir}/.gradle/flashback-dev-runtime")
-def nestedJarPatterns = ['META-INF/jars/lattice-*.jar',
-                         'META-INF/jars/mixinconstraints-*.jar',
-                         'META-INF/jars/mixinsquared-fabric-*.jar']
-def flashbackBundle = configurations.flashbackDevBundle.singleFile
-def nestedStamp = new File(flashbackNestedDir, '.source')
-if (!nestedStamp.isFile() || nestedStamp.text != flashbackBundle.absolutePath
-        || (flashbackNestedDir.listFiles()?.count { it.name.endsWith('.jar') } ?: 0) < nestedJarPatterns.size()) {
-    delete flashbackNestedDir
-    copy {
-        from zipTree(flashbackBundle)
-        include nestedJarPatterns
-        eachFile { path = name }
-        includeEmptyDirs = false
-        into flashbackNestedDir
-    }
-    nestedStamp.text = flashbackBundle.absolutePath
-}
-dependencies.add('modRuntimeOnly', fileTree(flashbackNestedDir) { include '*.jar' })
-
-// Development-only: opens the first replay in run-harness/, applies themes, takes
-// screenshots and right-clicks a keyframe (see dev/DevHarness). Usage:
-//   gradlew runHarness -Pthemes=builtin:pro_editor,builtin:flashback_default
-loom {
-    runs {
-        harness {
-            client()
-            name = 'Harness'
-            runDir = 'run-harness'
-            ideConfigGenerated = false
-            vmArg '-Dflashbackuistudio.harness=true'
-            vmArg "-Dflashbackuistudio.harness.themes=${project.findProperty('themes') ?: 'builtin:pro_editor'}"
-            vmArg "-Dflashbackuistudio.harness.studioFirst=${project.findProperty('studioFirst') ?: 'false'}"
-            vmArg "-Dflashbackuistudio.harness.extras=${project.findProperty('extras') ?: 'false'}"
-            vmArg "-Dflashbackuistudio.harness.sceneDelete=${project.findProperty('sceneDelete') ?: 'false'}"
-            vmArg "-Dflashbackuistudio.harness.sceneRepair=${project.findProperty('sceneRepair') ?: 'false'}"
-            vmArg "-Dflashbackuistudio.harness.sceneOnly=${project.findProperty('sceneOnly') ?: 'false'}"
-            programArgs '--width', '1280', '--height', '800'
+tasks.register('verifyFlashbackMappedJar') {
+    doLast {
+        if (!flashbackMappedJar.isFile()) {
+            throw new GradleException(
+                    "Missing Connector-mapped Flashback 0.39.10 jar: ${flashbackMappedJar}\n" +
+                    "Run Flashback 0.39.10 once through Connector, then copy its " +
+                    "*_mapped_moj_1.21.1.jar from .cache/connector into libs/, or pass " +
+                    "-PflashbackMappedJar=<path>.")
         }
     }
 }
 
-processResources {
-    inputs.property 'version', project.version
-    filesMatching('fabric.mod.json') {
-        expand 'version': project.version
+tasks.named('compileJava').configure {
+    dependsOn tasks.named('verifyFlashbackMappedJar')
+}
+
+tasks.withType(ProcessResources).configureEach {
+    def replaceProperties = [
+            minecraft_version       : minecraft_version,
+            minecraft_version_range : minecraft_version_range,
+            neo_version             : neo_version,
+            neo_version_range       : neo_version_range,
+            loader_version_range    : loader_version_range,
+            connector_version_range : connector_version_range,
+            fabric_api_version_range: fabric_api_version_range,
+            flashback_version_range : flashback_version_range,
+            mod_id                  : mod_id,
+            mod_name                : mod_name,
+            mod_license             : mod_license,
+            mod_version             : mod_version,
+            mod_authors             : mod_authors,
+            mod_description         : mod_description
+    ]
+    inputs.properties replaceProperties
+
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand replaceProperties
     }
 }
 
@@ -107,12 +111,6 @@ tasks.withType(JavaCompile).configureEach {
 
 tasks.withType(Test).configureEach {
     useJUnitPlatform()
-}
-
-java {
-    withSourcesJar()
-    sourceCompatibility = JavaVersion.VERSION_21
-    targetCompatibility = JavaVersion.VERSION_21
 }
 
 jar {
@@ -128,4 +126,3 @@ publishing {
         }
     }
 }
-

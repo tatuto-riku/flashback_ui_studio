@@ -1,13 +1,13 @@
 package dev.tatutoriku.flashbackuistudio.theme;
 
 import dev.tatutoriku.flashbackuistudio.FlashbackUiStudioClient;
-import net.fabricmc.loader.api.FabricLoader;
+import net.neoforged.fml.loading.FMLPaths;
 
 import java.io.IOException;
 import java.nio.file.Path;
 
 public final class ThemeManager {
-    private static final Path THEME_PATH = FabricLoader.getInstance().getConfigDir()
+    private static final Path THEME_PATH = FMLPaths.CONFIGDIR.get()
             .resolve("flashback-ui-studio")
             .resolve("theme.fuis");
     private static final Path BACKUP_PATH = THEME_PATH.resolveSibling("theme.fuis.bak");
