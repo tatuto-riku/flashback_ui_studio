@@ -1,0 +1,23 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.tatutoriku.flashbackuistudio.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "CustomImGuiImplGlfwMixin",
+    "EditorStateSceneGuardMixin",
+    "KeyframeSkinMixin",
+    "ReplayUIDefaultsMixin",
+    "ReplayUILiveStyleMixin",
+    "ReplayUISkinMixin",
+    "ReplayUIStudioFrameMixin",
+    "SelectReplayScreenMixin",
+    "TimelineWindowAccessor",
+    "TimelineWindowSkinMixin",
+    "VisualsWindowLayoutMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
+

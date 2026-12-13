@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "id": "flashback_ui_studio",
+  "version": "${version}",
+  "name": "Flashback UI Studio",
+  "description": "A modern live theme editor and UI preview for Flashback.",
+  "authors": [
+    "tatuto-riku"
+  ],
+  "icon": "assets/flashback_ui_studio/icon.png",
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "dev.tatutoriku.flashbackuistudio.FlashbackUiStudioClient"
+    ],
+    "modmenu": [
+      "dev.tatutoriku.flashbackuistudio.compat.ModMenuIntegration"
+    ]
+  },
+  "mixins": [
+    "flashback_ui_studio.mixins.json",
+    "flashback_ui_studio.harness.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "fabric-api": "*",
+    "minecraft": "~1.21.1",
+    "java": ">=21",
+    "flashback": "=0.39.10"
+  },
+  "suggests": {
+    "modmenu": "*"
+  }
+}
+

@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.tatutoriku.flashbackuistudio.dev.mixin",
+  "plugin": "dev.tatutoriku.flashbackuistudio.dev.mixin.HarnessMixinPlugin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "HarnessInputMixin",
+    "HarnessScreenshotMixin",
+    "HarnessTimelineMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
