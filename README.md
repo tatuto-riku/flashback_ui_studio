@@ -60,11 +60,13 @@ next time the studio is opened.
 - [Sinytra Connector **2.0.0-beta.17**](https://github.com/Sinytra/Connector/releases)
 - [Forgified Fabric API **0.116.15 or newer**](https://github.com/Sinytra/ForgifiedFabricAPI)
 - [Flashback **0.39.10**](https://modrinth.com/mod/flashback/version/0.39.10)
+- [Flashback NeoForge Fixed **1.0.24 or newer**](https://github.com/tatuto-riku/flashback-neoforge-fixed/releases)
 
 Install Connector and Forgified Fabric API as NeoForge mods, then install the
-original Fabric build of Flashback 0.39.10. Install this branch's native
-`flashback-ui-studio-neoforge` JAR alongside them. Connector transforms
-Flashback; Flashback UI Studio itself is loaded directly by NeoForge.
+original Fabric build of Flashback 0.39.10, Flashback NeoForge Fixed, and this
+branch's native `flashback-ui-studio-neoforge` JAR alongside them. Connector
+transforms Flashback; Flashback NeoForge Fixed and Flashback UI Studio are
+loaded directly by NeoForge.
 
 This is an add-on for a Connector installation, not a standalone NeoForge port
 of Flashback. It is intentionally pinned to Flashback 0.39.10 because its

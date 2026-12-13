@@ -49,3 +49,10 @@ type="required"
 versionRange="${flashback_version_range}"
 ordering="AFTER"
 side="CLIENT"
+
+[[dependencies.${mod_id}]]
+modId="flashback_neoforge_fixed"
+type="required"
+versionRange="${flashback_neoforge_fixed_version_range}"
+ordering="AFTER"
+side="CLIENT"

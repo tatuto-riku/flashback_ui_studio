@@ -90,6 +90,7 @@ tasks.withType(ProcessResources).configureEach {
             connector_version_range : connector_version_range,
             fabric_api_version_range: fabric_api_version_range,
             flashback_version_range : flashback_version_range,
+            flashback_neoforge_fixed_version_range: flashback_neoforge_fixed_version_range,
             mod_id                  : mod_id,
             mod_name                : mod_name,
             mod_license             : mod_license,
