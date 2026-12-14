@@ -159,7 +159,7 @@ On Windows:
 ```
 
 The native NeoForge JAR will be available at
-`build/libs/flashback-ui-studio-neoforge-0.1.0.jar`.
+`build/libs/flashback-ui-studio-neoforge-0.1.1.jar`.
 
 <h1>License</h1>
 
