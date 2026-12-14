@@ -1,25 +1,28 @@
 package dev.tatutoriku.flashbackuistudio;
 
+import dev.tatutoriku.flashbackuistudio.dev.DevHarness;
 import dev.tatutoriku.flashbackuistudio.screen.ThemeStudioScreen;
 import dev.tatutoriku.flashbackuistudio.theme.ThemeManager;
+import net.fabricmc.api.ClientModInitializer;
 import net.minecraft.client.Minecraft;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
+import net.fabricmc.loader.api.FabricLoader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-@Mod(value = FlashbackUiStudioClient.MOD_ID, dist = Dist.CLIENT)
-public final class FlashbackUiStudioClient {
+import java.nio.file.Path;
+
+public final class FlashbackUiStudioClient implements ClientModInitializer {
     public static final String MOD_ID = "flashback_ui_studio";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
-    public FlashbackUiStudioClient(ModContainer modContainer) {
+    @Override
+    public void onInitializeClient() {
         ThemeManager.initialize();
-        modContainer.registerExtensionPoint(
-                IConfigScreenFactory.class,
-                (IConfigScreenFactory) (container, parent) -> new ThemeStudioScreen(parent));
+        DevHarness.init();
+    }
+
+    public static Path configDir() {
+        return FabricLoader.getInstance().getConfigDir();
     }
 
     public static void openStudio(Minecraft client) {
@@ -27,5 +30,7 @@ public final class FlashbackUiStudioClient {
             client.setScreen(new ThemeStudioScreen(client.screen));
         }
     }
-}
 
+    public FlashbackUiStudioClient() {
+    }
+}

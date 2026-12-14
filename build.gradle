@@ -1,129 +1,48 @@
-plugins {
-    id 'java-library'
-    id 'eclipse'
-    id 'idea'
-    id 'maven-publish'
-    id 'net.neoforged.gradle.userdev' version '7.0.170'
-}
+plugins { id 'base' }
 
-tasks.named('wrapper', Wrapper).configure {
-    distributionType = Wrapper.DistributionType.BIN
-}
+// Run each loader in its own Gradle process to isolate Loom and NeoGradle.
 
 version = mod_version
-group = mod_group_id
-
-base {
-    archivesName = archives_base_name
-}
-
-java {
-    toolchain.languageVersion = JavaLanguageVersion.of(21)
-    withSourcesJar()
-}
-
-repositories {
-    mavenLocal()
-    mavenCentral()
-    maven {
-        name = 'Fabric'
-        url = 'https://maven.fabricmc.net/'
-    }
-}
-
-def configuredFlashbackJar = providers.gradleProperty('flashbackMappedJar')
-        .orElse(providers.environmentVariable('FLASHBACK_MAPPED_JAR'))
-        .orNull
-def flashbackMappedJar = configuredFlashbackJar
-        ? file(configuredFlashbackJar)
-        : file('libs/Flashback-0.39.10-for-MC1.21.1_mapped_moj_1.21.1.jar')
-
-runs {
-    configureEach {
-        systemProperty 'forge.logging.markers', 'REGISTRIES'
-        systemProperty 'forge.logging.console.level', 'info'
-        modSource project.sourceSets.main
+subprojects { loader ->
+    def wrapper = loader.name == 'fabric' ? loader.projectDir : rootDir
+    def windows = System.getProperty('os.name').startsWith('Windows')
+    def launcher = new File(wrapper, windows ? 'gradlew.bat' : 'gradlew')
+    def forwarded = ["-Dorg.gradle.jvmargs=${project.property('org.gradle.jvmargs')}".toString()]
+    if (gradle.startParameter.offline) forwarded << '--offline'
+    if (gradle.startParameter.rerunTasks) forwarded << '--rerun-tasks'
+    gradle.startParameter.projectProperties.each { key, value ->
+        if (key == 'flashbackMappedJar') value = rootProject.file(value).absolutePath
+        forwarded << "-P${key}=${value}".toString()
     }
 
-    client {
-        systemProperty 'forge.enabledGameTestNamespaces', project.mod_id
-    }
-}
-
-dependencies {
-    implementation "net.neoforged:neoforge:${neo_version}"
-
-    // Connector remaps Flashback's Fabric intermediary jar to official Mojang
-    // mappings before loading it. Compile against that transformed jar so this
-    // native NeoForge add-on targets the exact classes present at runtime.
-    compileOnly files(flashbackMappedJar)
-    compileOnly 'net.fabricmc:fabric-loader:0.20.1'
-
-    testImplementation platform('org.junit:junit-bom:5.11.4')
-    testImplementation 'org.junit.jupiter:junit-jupiter'
-    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
-}
-
-tasks.register('verifyFlashbackMappedJar') {
-    doLast {
-        if (!flashbackMappedJar.isFile()) {
-            throw new GradleException(
-                    "Missing Connector-mapped Flashback 0.39.10 jar: ${flashbackMappedJar}\n" +
-                    "Run Flashback 0.39.10 once through Connector, then copy its " +
-                    "*_mapped_moj_1.21.1.jar from .cache/connector into libs/, or pass " +
-                    "-PflashbackMappedJar=<path>.")
+    def commands = ['build', 'clean', 'test', 'runClient']
+    if (loader.name == 'fabric') commands << 'runHarness'
+    commands.each { action ->
+        tasks.register(action == 'build' ? 'buildLoader' : action, Exec) {
+            group = action == 'test' ? 'verification' : 'build'
+            workingDir loader.projectDir
+            executable launcher
+            args action
+            args forwarded
+            if (action != 'clean') mustRunAfter 'clean'
         }
     }
-}
-
-tasks.named('compileJava').configure {
-    dependsOn tasks.named('verifyFlashbackMappedJar')
-}
-
-tasks.withType(ProcessResources).configureEach {
-    def replaceProperties = [
-            minecraft_version       : minecraft_version,
-            minecraft_version_range : minecraft_version_range,
-            neo_version             : neo_version,
-            neo_version_range       : neo_version_range,
-            loader_version_range    : loader_version_range,
-            connector_version_range : connector_version_range,
-            fabric_api_version_range: fabric_api_version_range,
-            flashback_version_range : flashback_version_range,
-            flashback_neoforge_fixed_version_range: flashback_neoforge_fixed_version_range,
-            mod_id                  : mod_id,
-            mod_name                : mod_name,
-            mod_license             : mod_license,
-            mod_version             : mod_version,
-            mod_authors             : mod_authors,
-            mod_description         : mod_description
-    ]
-    inputs.properties replaceProperties
-
-    filesMatching('META-INF/neoforge.mods.toml') {
-        expand replaceProperties
+    def artifact = "flashback-ui-studio-${loader.name}-${rootProject.version}.jar"
+    tasks.register('build', Copy) {
+        group = 'build'
+        dependsOn 'buildLoader'
+        from layout.buildDirectory.file("libs/${artifact}")
+        into rootProject.layout.buildDirectory.dir('libs')
     }
 }
 
-tasks.withType(JavaCompile).configureEach {
-    options.encoding = 'UTF-8'
-    options.release = 21
-}
-
-tasks.withType(Test).configureEach {
-    useJUnitPlatform()
-}
-
-jar {
-    from('LICENSE') {
-        rename { "${it}_${project.archives_base_name}" }
-    }
-}
-
-publishing {
-    publications {
-        create('mavenJava', MavenPublication) {
-            from components.java
-        }
+tasks.named('clean') { dependsOn subprojects.collect { it.tasks.named('clean') } }
+tasks.named('assemble') { dependsOn subprojects.collect { it.tasks.named('build') } }
+tasks.register('test') { dependsOn subprojects.collect { it.tasks.named('test') } }
+tasks.named('check') { dependsOn 'test' }
+// A full loader build already runs its tests.
+subprojects { loader ->
+    tasks.named('test') {
+        onlyIf { !gradle.taskGraph.hasTask(loader.path + ':buildLoader') }
     }
 }

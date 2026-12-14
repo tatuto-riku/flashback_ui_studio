@@ -1,0 +1,92 @@
+plugins {
+    id 'fabric-loom' version '1.17.21'
+    id 'maven-publish'
+}
+
+apply from: '../common/shared.gradle'
+
+repositories {
+    maven {
+        name = 'Modrinth'
+        url = 'https://api.modrinth.com/maven'
+        content {
+            includeGroup 'maven.modrinth'
+        }
+    }
+    maven {
+        name = 'TerraformersMC'
+        url = 'https://maven.terraformersmc.com/releases/'
+    }
+    mavenCentral()
+}
+
+configurations {
+    flashbackDevBundle
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+    // Flashback is required at runtime but remains a separate user-installed mod.
+    modImplementation "maven.modrinth:4das1Fjq:${project.flashback_version_id}"
+    flashbackDevBundle "maven.modrinth:4das1Fjq:${project.flashback_version_id}"
+    modCompileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
+}
+
+// Flashback bundles mixinconstraints, mixinsquared and lattice as nested jars (JiJ).
+// Loom does not expose nested jars of a dependency in the dev runtime, so extract them
+// while the build script is evaluated. Loom resolves mod dependencies during
+// configuration, so a task-based extraction would leave them out whenever the output
+// folder is empty (first run, after `clean`) and runClient would crash with
+// "ClassNotFoundException: ConstraintsMixinPlugin".
+def flashbackNestedDir = file("${rootDir}/.gradle/flashback-dev-runtime")
+def nestedJarPatterns = ['META-INF/jars/lattice-*.jar',
+                         'META-INF/jars/mixinconstraints-*.jar',
+                         'META-INF/jars/mixinsquared-fabric-*.jar']
+def flashbackBundle = configurations.flashbackDevBundle.singleFile
+def nestedStamp = new File(flashbackNestedDir, '.source')
+if (!nestedStamp.isFile() || nestedStamp.text != flashbackBundle.absolutePath
+        || (flashbackNestedDir.listFiles()?.count { it.name.endsWith('.jar') } ?: 0) < nestedJarPatterns.size()) {
+    delete flashbackNestedDir
+    copy {
+        from zipTree(flashbackBundle)
+        include nestedJarPatterns
+        eachFile { path = name }
+        includeEmptyDirs = false
+        into flashbackNestedDir
+    }
+    nestedStamp.text = flashbackBundle.absolutePath
+}
+dependencies.add('modRuntimeOnly', fileTree(flashbackNestedDir) { include '*.jar' })
+
+// Development-only: opens the first replay in run-harness/, applies themes, takes
+// screenshots and right-clicks a keyframe (see dev/DevHarness). Usage:
+//   gradlew runHarness -Pthemes=builtin:pro_editor,builtin:flashback_default
+loom {
+    runs {
+        harness {
+            client()
+            name = 'Harness'
+            runDir = 'run-harness'
+            ideConfigGenerated = false
+            vmArg '-Dflashbackuistudio.harness=true'
+            vmArg "-Dflashbackuistudio.harness.themes=${project.findProperty('themes') ?: 'builtin:pro_editor'}"
+            vmArg "-Dflashbackuistudio.harness.studioFirst=${project.findProperty('studioFirst') ?: 'false'}"
+            vmArg "-Dflashbackuistudio.harness.extras=${project.findProperty('extras') ?: 'false'}"
+            vmArg "-Dflashbackuistudio.harness.sceneDelete=${project.findProperty('sceneDelete') ?: 'false'}"
+            vmArg "-Dflashbackuistudio.harness.sceneRepair=${project.findProperty('sceneRepair') ?: 'false'}"
+            vmArg "-Dflashbackuistudio.harness.sceneOnly=${project.findProperty('sceneOnly') ?: 'false'}"
+            programArgs '--width', '1280', '--height', '800'
+        }
+    }
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') {
+        expand 'version': project.version
+    }
+}

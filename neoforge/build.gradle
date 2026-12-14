@@ -1,0 +1,88 @@
+plugins {
+    id 'java-library'
+    id 'eclipse'
+    id 'idea'
+    id 'maven-publish'
+    id 'net.neoforged.gradle.userdev' version '7.0.170'
+}
+
+apply from: '../common/shared.gradle'
+
+repositories {
+    mavenLocal()
+    mavenCentral()
+    maven {
+        name = 'Fabric'
+        url = 'https://maven.fabricmc.net/'
+    }
+}
+
+def configuredFlashbackJar = providers.gradleProperty('flashbackMappedJar')
+        .orElse(providers.environmentVariable('FLASHBACK_MAPPED_JAR'))
+        .orNull
+def flashbackMappedJar = configuredFlashbackJar
+        ? file(configuredFlashbackJar)
+        : file('../libs/Flashback-0.39.10-for-MC1.21.1_mapped_moj_1.21.1.jar')
+
+runs {
+    configureEach {
+        systemProperty 'forge.logging.markers', 'REGISTRIES'
+        systemProperty 'forge.logging.console.level', 'info'
+        modSource project.sourceSets.main
+    }
+
+    client {
+        systemProperty 'forge.enabledGameTestNamespaces', project.mod_id
+    }
+}
+
+dependencies {
+    implementation "net.neoforged:neoforge:${neo_version}"
+
+    // Connector remaps Flashback's Fabric intermediary jar to official Mojang
+    // mappings before loading it. Compile against that transformed jar so this
+    // native NeoForge add-on targets the exact classes present at runtime.
+    compileOnly files(flashbackMappedJar)
+    compileOnly "net.fabricmc:fabric-loader:${loader_version}"
+}
+
+tasks.register('verifyFlashbackMappedJar') {
+    doLast {
+        if (!flashbackMappedJar.isFile()) {
+            throw new GradleException(
+                    "Missing Connector-mapped Flashback 0.39.10 jar: ${flashbackMappedJar}\n" +
+                    "Run Flashback 0.39.10 once through Connector, then copy its " +
+                    "*_mapped_moj_1.21.1.jar from .cache/connector into libs/, or pass " +
+                    "-PflashbackMappedJar=<path>.")
+        }
+    }
+}
+
+tasks.named('compileJava').configure {
+    dependsOn tasks.named('verifyFlashbackMappedJar')
+}
+
+tasks.withType(ProcessResources).configureEach {
+    def replaceProperties = [
+            minecraft_version       : minecraft_version,
+            minecraft_version_range : minecraft_version_range,
+            neo_version             : neo_version,
+            neo_version_range       : neo_version_range,
+            loader_version_range    : loader_version_range,
+            connector_version_range : connector_version_range,
+            fabric_api_version_range: fabric_api_version_range,
+            flashback_version_range : flashback_version_range,
+            flashback_neoforge_fixed_version_range: flashback_neoforge_fixed_version_range,
+            mod_id                  : mod_id,
+            mod_name                : mod_name,
+            mod_license             : mod_license,
+            mod_version             : mod_version,
+            mod_authors             : mod_authors,
+            mod_description         : mod_description
+    ]
+    inputs.properties replaceProperties
+
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand replaceProperties
+    }
+}

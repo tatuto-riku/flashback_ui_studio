@@ -1,0 +1,47 @@
+// Each loader compiles the same sources against its own mapped Minecraft classpath.
+def shared = new Properties()
+file('../gradle.properties').withInputStream { shared.load(it) }
+shared.each { key, value ->
+    if (!key.startsWith('org.gradle.') && !project.hasProperty(key)) project.ext.set(key, value)
+}
+version = mod_version
+group = mod_group_id
+ext.archives_base_name = "flashback-ui-studio-${projectDir.name}".toString()
+base { archivesName = archives_base_name }
+
+sourceSets {
+    main {
+        java.srcDir '../common/src/main/java'
+        resources.srcDir '../common/src/main/resources'
+    }
+    test.java.srcDir '../common/src/test/java'
+}
+
+dependencies {
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+    withSourcesJar()
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 21
+}
+tasks.withType(Test).configureEach { useJUnitPlatform() }
+
+jar {
+    from('../LICENSE') { rename { "${it}_${project.archives_base_name}" } }
+}
+
+publishing {
+    publications {
+        create('mavenJava', MavenPublication) {
+            from components.java
+        }
+    }
+}

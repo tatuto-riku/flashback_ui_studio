@@ -1,12 +1,4 @@
-pluginManagement {
-    repositories {
-        maven {
-            name = 'NeoForge'
-            url = 'https://maven.neoforged.net/releases'
-        }
-        mavenCentral()
-        gradlePluginPortal()
-    }
-}
-
-rootProject.name = 'flashback-ui-studio-neoforge'
+rootProject.name = 'flashback-ui-studio'
+include 'fabric', 'neoforge'
+// The loader builds use different Gradle versions. Only load their task adapters here.
+rootProject.children.each { it.buildFileName = 'launcher.gradle' }
